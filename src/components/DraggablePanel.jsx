@@ -16,8 +16,7 @@ export function useIsMobile(breakpoint = 768) {
 }
 
 /**
- * Anchored side panel. Fixed width (no drag-to-resize); the only chrome is a
- * collapse chevron — no title text or headings.
+ * Anchored side panel with a named header and a clear collapse control.
  */
 export default function DraggablePanel({
   title,
@@ -62,11 +61,11 @@ export default function DraggablePanel({
 
   const header = (
     <div
-      className="flex h-8 shrink-0 items-center justify-between border-b px-1"
+      className="panel-header flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3"
       style={{ borderColor: "var(--border)", background: "var(--bg-raised)" }}
     >
-      {side === "right" && !mobile ? collapseBtn : <span aria-hidden />}
-      {(side !== "right" || mobile) ? collapseBtn : <span aria-hidden />}
+      <h2 className="panel-heading min-w-0 flex-1 truncate">{title}</h2>
+      {collapseBtn}
     </div>
   );
 
@@ -127,7 +126,7 @@ export default function DraggablePanel({
     <aside
       aria-label={title}
       className={`flex h-full shrink-0 flex-col overflow-hidden border ${className}`}
-      style={{ width, background: background || "var(--bg-panel)", borderColor: "var(--border)" }}
+      style={{ width: typeof width === "number" ? `min(${width}px, 36vw)` : width, background: background || "var(--bg-panel)", borderColor: "var(--border)" }}
     >
       {header}
       {body}

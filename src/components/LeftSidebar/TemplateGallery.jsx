@@ -44,7 +44,7 @@ export function useTemplateThumbs(list = TEMPLATES) {
   return thumbs;
 }
 
-/** Compact card: three of these fit on one row of the 300px drawer. */
+/** A labeled template card that remains legible at narrow drawer widths. */
 export function TemplateCard({ tpl, thumb, onClick }) {
   return (
     <div
@@ -76,6 +76,7 @@ export function TemplateCard({ tpl, thumb, onClick }) {
             />
           )}
         </span>
+        <span className="template-card-label" title={tpl.name}>{tpl.name}</span>
       </button>
 
       {tpl.logo && (
@@ -100,7 +101,8 @@ export default function TemplateGallery() {
   const thumbs = useTemplateThumbs();
 
   return (
-    <div className="space-y-2">
+    <div className="template-gallery space-y-3">
+      <p className="panel-hint">Choose a layout to start a stamp.</p>
       <div className="grid grid-cols-3 gap-1.5">
         {TEMPLATES.map((tpl) => (
           <TemplateCard

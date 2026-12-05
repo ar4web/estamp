@@ -16,11 +16,8 @@ import ShapesPanel from "./ShapesPanel";
 import OrnamentsTool from "./OrnamentsTool";
 
 /**
- * Inspector — top to bottom:
- *  Layers · align/arrange tools · selected-layer properties (or the
- *  "nothing selected" empty state) · [Tools ▾ (single text box / shapes /
- *  ornaments)] · THE one slider stack.
- * No headings; hairline dividers only.
+ * Inspector — layers, arrangement, selected-object properties, creation tools,
+ * and adjustments in a labeled, predictable order.
  */
 export default function RightPanel() {
   const rightOpen = useStampStore((s) => s.rightOpen);
@@ -67,42 +64,29 @@ export default function RightPanel() {
 
   return (
     <DraggablePanel
-      title="Inspector"
-      width={280}
+      title="Properties"
+      width="var(--insp-w)"
       side="right"
       open={rightOpen}
       onClose={toggleRight}
       pad={false}
-      background="#191919"
       className="inspector-panel"
     >
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5">
-        {/* Layers — always on top */}
-        <LayersPanel />
-        <Divider />
-
-        {/* Align / arrange tools — right below Layers */}
-        <ArrangeRow />
-        <Divider />
-
-        {/* Selected-layer property buttons (non-slider); empty state when
-            nothing is selected */}
-        {properties}
-        <Divider />
-
-        {/* Tools — one collapsible section (icon-only, no text) */}
-        <div>
+        {/* Creation tools come first so the main actions are immediately visible. */}
+        <section aria-label="Create stamp elements">
           <button
             type="button"
             className="tools-toggle"
             aria-expanded={toolsOpen}
             aria-controls="tools-section"
-            aria-label={toolsOpen ? "Collapse tools" : "Expand tools"}
-            title="Tools"
+            aria-label={toolsOpen ? "Collapse create tools" : "Expand create tools"}
+            title="Create tools"
             onClick={() => setToolsOpen((v) => !v)}
           >
             <span className="tools-toggle-icon">
               <Wrench size={13} strokeWidth={1.75} aria-hidden />
+              <span>Create</span>
             </span>
             {toolsOpen ? (
               <ChevronUp size={14} strokeWidth={1.75} aria-hidden />
@@ -112,18 +96,53 @@ export default function RightPanel() {
           </button>
           {toolsOpen && (
             <div id="tools-section" className="flex flex-col gap-2 pt-1.5">
-              <TextTool />
+              <div>
+                <h4 className="preset-heading mb-1.5">Text</h4>
+                <TextTool />
+              </div>
               <Divider />
-              <ShapesPanel />
+              <div>
+                <h4 className="preset-heading mb-1.5">Shapes</h4>
+                <ShapesPanel />
+              </div>
               <Divider />
-              <OrnamentsTool />
+              <div>
+                <h4 className="preset-heading mb-1.5">Ornaments</h4>
+                <OrnamentsTool />
+              </div>
             </div>
           )}
-        </div>
-
-        {/* THE one slider stack */}
+        </section>
         <Divider />
-        <InspectorSliders obj={selected} kind={kind} />
+
+        {/* Layers — always on top */}
+        <section aria-label="Layers">
+          <h3 className="section-heading">Layers</h3>
+          <LayersPanel />
+        </section>
+        <Divider />
+
+        {/* Align / arrange tools — right below Layers */}
+        <section aria-label="Arrange layers">
+          <h3 className="section-heading">Arrange</h3>
+          <ArrangeRow />
+        </section>
+        <Divider />
+
+        {/* Selected-layer property buttons (non-slider); empty state when
+            nothing is selected */}
+        <section aria-label="Selection properties">
+          <h3 className="section-heading">{selected ? "Properties" : "Selection"}</h3>
+          {properties}
+        </section>
+        <Divider />
+
+        {/* Shared adjustment controls for the current selection. */}
+        <Divider />
+        <section aria-label="Adjustments">
+          <h3 className="section-heading">Adjustments</h3>
+          <InspectorSliders obj={selected} kind={kind} />
+        </section>
       </div>
     </DraggablePanel>
   );

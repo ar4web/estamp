@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Sliders, Wrench } from "lucide-react";
+import { LayoutTemplate, Sliders } from "lucide-react";
 import TopBar from "./components/TopBar";
 import LeftSidebar from "./components/LeftSidebar";
 import RightPanel from "./components/RightPanel";
@@ -21,18 +21,19 @@ function MobileBar() {
     >
       <button
         type="button"
-        className="btn btn-ghost flex-1"
-        aria-label="Tools"
-        title="Tools"
+        className="btn btn-ghost flex-1 flex-col gap-0.5 text-[9px]"
+        aria-label="Templates"
+        title="Templates"
         aria-pressed={leftOpen}
         onClick={toggleLeft}
         style={leftOpen ? { color: "var(--accent)" } : undefined}
       >
-        <Wrench size={16} aria-hidden />
+        <LayoutTemplate size={16} aria-hidden />
+        <span>Templates</span>
       </button>
       <button
         type="button"
-        className="btn btn-ghost flex-1"
+        className="btn btn-ghost flex-1 flex-col gap-0.5 text-[9px]"
         aria-label="Properties"
         title="Properties"
         aria-pressed={rightOpen}
@@ -40,6 +41,7 @@ function MobileBar() {
         style={rightOpen ? { color: "var(--accent)" } : undefined}
       >
         <Sliders size={16} aria-hidden />
+        <span>Properties</span>
       </button>
     </nav>
   );

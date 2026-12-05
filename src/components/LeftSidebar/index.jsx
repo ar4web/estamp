@@ -7,6 +7,7 @@ import useStampStore from "../../store/useStampStore";
 import { useIsMobile } from "../DraggablePanel";
 import Tooltip from "../Tooltip";
 import TemplateGallery from "./TemplateGallery";
+import { TEMPLATES } from "../../templates";
 
 export default function LeftSidebar() {
   const pulse = useStampStore((s) => s.pulseTemplates);
@@ -111,6 +112,7 @@ export default function LeftSidebar() {
         }}
       >
         <LayoutTemplate size={16} strokeWidth={1.75} aria-hidden />
+        <span className="tool-rail-label">Templates</span>
       </button>
     </Tooltip>
   );
@@ -125,6 +127,7 @@ export default function LeftSidebar() {
           className={`tool-mobile-sheet ${leftOpen ? "is-open" : ""}`}
         >
           <div className="tool-mobile-rail" role="toolbar" aria-label="Templates">
+            <span className="tool-mobile-title">Templates</span>
             {templatesBtn({ mobileMode: true })}
             <button
               type="button"
@@ -160,6 +163,10 @@ export default function LeftSidebar() {
       {flyoutOpen && (
         <div className="tool-flyout is-open" onMouseEnter={cancelClose}>
           <div className="tool-flyout-bar">
+            <div className="min-w-0">
+              <h2 className="panel-heading">Templates</h2>
+              <p className="panel-hint">{TEMPLATES.length} stamp layouts</p>
+            </div>
             <Tooltip label="Close templates" side="left">
               <button
                 type="button"

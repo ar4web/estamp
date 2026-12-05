@@ -134,9 +134,15 @@ export default function PresetTemplates() {
   }, [all, ink]);
 
   return (
-    <div className="mt-3 space-y-2.5">
+    <div className="preset-gallery mt-4 space-y-3">
+      <div>
+        <h3 className="section-heading">Quick presets</h3>
+        <p className="panel-hint">Ready made text, office marks, and date stamps.</p>
+      </div>
       <div className="tool-add">
+        <label className="sr-only" htmlFor="preset-word">Text for presets</label>
         <input
+          id="preset-word"
           className="field"
           aria-label="Word used by the text looks"
           dir={isRTL(word) ? "rtl" : "ltr"}
@@ -146,6 +152,7 @@ export default function PresetTemplates() {
           placeholder="ESTAMP"
         />
       </div>
+      <h4 className="preset-heading">Text styles</h4>
       <div className="stamp-grid compact">
         {looks.map((tpl) => (
           <StampCard
@@ -160,6 +167,7 @@ export default function PresetTemplates() {
 
       <Divider />
 
+      <h4 className="preset-heading">Office marks</h4>
       <div className="stamp-grid compact">
         {marks.map((tpl) => (
           <StampCard
@@ -186,6 +194,7 @@ export default function PresetTemplates() {
 
       <Divider />
 
+      <h4 className="preset-heading">Date and business stamps</h4>
       <div className="stamp-grid compact">
         {fields.map((tpl) => (
           <StampCard
