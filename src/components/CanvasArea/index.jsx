@@ -187,6 +187,7 @@ export default function CanvasArea() {
       className="relative flex min-w-0 flex-1 flex-col overflow-hidden border"
       style={{ borderColor: "var(--border)" }}
     >
+      <ContextToolbar />
       <div
         ref={scrollRef}
         onContextMenu={onContextMenu}
@@ -249,8 +250,6 @@ export default function CanvasArea() {
           </div>
         </div>
       </div>
-
-      <ContextToolbar scrollRef={scrollRef} />
 
       {dropping && (
         <div

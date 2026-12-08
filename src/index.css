@@ -1554,17 +1554,24 @@ html.light .btn-ok { color: var(--ok); }
   }
 }
 
+.canvas-actions {
+  background: var(--bg-panel);
+  border-color: var(--border);
+}
+
 .canvas-action {
   background: transparent;
   border: 0;
-  color: #fff;
+  border-radius: var(--radius);
+  color: var(--text);
 }
 
-.canvas-action svg {
-  filter: drop-shadow(1px 0 0 #111) drop-shadow(-1px 0 0 #111)
-    drop-shadow(0 1px 0 #111) drop-shadow(0 -1px 0 #111);
+.canvas-action:enabled:hover,
+.canvas-action:focus-visible {
+  color: var(--accent);
 }
 
-.canvas-action:hover {
-  color: #ffdc85;
+.canvas-action:disabled {
+  pointer-events: none;
+  opacity: 0.42;
 }
