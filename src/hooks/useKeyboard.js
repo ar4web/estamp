@@ -12,12 +12,13 @@ import {
   ungroupSelection,
 } from "../utils/actions";
 
-const isTyping = (t) =>
+const isUsingControl = (t) =>
   t &&
   (t.tagName === "INPUT" ||
     t.tagName === "TEXTAREA" ||
     t.isContentEditable ||
-    t.tagName === "SELECT");
+    t.tagName === "SELECT" ||
+    t.closest?.("dialog[open]"));
 
 /** Global workspace hotkeys. */
 export default function useKeyboard() {
@@ -25,7 +26,7 @@ export default function useKeyboard() {
     const onKey = (e) => {
       const store = useStampStore.getState();
       const canvas = store.canvas;
-      if (isTyping(e.target)) return;
+      if (isUsingControl(e.target)) return;
       if (canvas && canvas.getActiveObject()?.isEditing) return;
 
       const mod = e.ctrlKey || e.metaKey;
@@ -95,7 +96,7 @@ export default function useKeyboard() {
     };
 
     const onKeyUpCommit = (e) => {
-      if (e.key.startsWith("Arrow") && !isTyping(e.target))
+      if (e.key.startsWith("Arrow") && !isUsingControl(e.target))
         useStampStore.getState().commit();
     };
 

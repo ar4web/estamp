@@ -1,23 +1,46 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { util } from "fabric";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  ChevronDown,
+  ChevronUp,
   Copy,
+  Group,
   Lock,
   Spline,
   Trash2,
+  Ungroup,
   Unlock,
 } from "lucide-react";
 import useStampStore from "../store/useStampStore";
 import { selectionKind, toggleTextCurve } from "../utils/canvas";
 import {
+  bringForward,
   bringToFront,
   deleteSelection,
   duplicateSelection,
+  groupSelection,
+  sendBackwards,
   sendToBack,
+  ungroupSelection,
 } from "../utils/actions";
 import Tooltip from "./Tooltip";
+
+function ActionButton({ title, shortcut, onClick, children }) {
+  return (
+    <Tooltip label={title} shortcut={shortcut} side="top" delay={120}>
+      <button
+        type="button"
+        aria-label={title}
+        onClick={onClick}
+        className="canvas-action grid h-8 w-7 place-items-center"
+      >
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
 
 /**
  * Floating quick-actions toolbar that tracks the selected object on screen.
@@ -32,9 +55,10 @@ export default function ContextToolbar({ scrollRef }) {
   const touchLayers = useStampStore((s) => s.touchLayers);
   const showRulers = useStampStore((s) => s.showRulers);
   const [pos, setPos] = useState(null);
-  const [, force] = useState(0);
+  const toolbarRef = useRef(null);
+  const kind = selectionKind(selected);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canvas || !selected) {
       setPos(null);
       return;
@@ -47,7 +71,8 @@ export default function ContextToolbar({ scrollRef }) {
       if (!el || !host) return;
       const cRect = el.getBoundingClientRect();
       const hRect = host.getBoundingClientRect();
-      const barH = 36;
+      const toolbar = toolbarRef.current;
+      if (!toolbar) return;
       const gap = 8;
       const ruler = showRulers ? 18 : 0;
       const vpt = canvas.viewportTransform || [zoom, 0, 0, zoom, 0, 0];
@@ -72,32 +97,34 @@ export default function ContextToolbar({ scrollRef }) {
       }
       const centerX = (minX + maxX) / 2;
       const rawLeft = cRect.left - hRect.left + centerX;
-      const halfBar = 180;
+      const halfBar = toolbar.offsetWidth / 2;
       const maxLeft = Math.max(halfBar, hRect.width - halfBar);
       setPos({
         left: Math.min(maxLeft, Math.max(halfBar, rawLeft)),
         top: Math.max(
           ruler + 4,
-          cRect.top - hRect.top + minY - barH - gap - ruler
+          cRect.top - hRect.top + minY - toolbar.offsetHeight - gap
         ),
       });
     };
     measure();
     const host = scrollRef?.current;
+    const observer = new ResizeObserver(measure);
+    if (host) observer.observe(host);
+    if (toolbarRef.current) observer.observe(toolbarRef.current);
     const canvasEvents = ["object:moving", "object:scaling", "object:rotating", "object:modified"];
     canvasEvents.forEach((ev) => canvas.on(ev, measure));
     host?.addEventListener("scroll", measure);
     window.addEventListener("resize", measure);
     return () => {
+      observer.disconnect();
       canvasEvents.forEach((ev) => canvas.off(ev, measure));
       host?.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
   }, [canvas, selected, selVersion, zoom, scrollRef, showRulers]);
 
-  if (!selected || !pos) return null;
-
-  const kind = selectionKind(selected);
+  if (!selected) return null;
   const isText = kind === "text" || kind === "arc";
 
   const curve = () => {
@@ -115,57 +142,55 @@ export default function ContextToolbar({ scrollRef }) {
     canvas.requestRenderAll();
     commit();
     touchLayers();
-    force((n) => n + 1);
+    useStampStore.getState().syncSelection();
   };
-
-  const Btn = ({ title, shortcut, onClick, children, danger }) => (
-    <Tooltip label={title} shortcut={shortcut} side="top" delay={120}>
-      <button
-        type="button"
-        aria-label={title}
-        onClick={onClick}
-        className={`grid h-8 w-8 place-items-center transition-colors ${
-          danger ? "danger-hover" : "hover:bg-[var(--bg-raised)]"
-        }`}
-        style={{ color: "var(--text)" }}
-      >
-        {children}
-      </button>
-    </Tooltip>
-  );
 
   return (
     <div
-      className="pointer-events-auto absolute z-[46] flex -translate-x-1/2 items-center gap-0.5 px-1.5 py-1 rounded border shadow-xl backdrop-blur"
-      style={{
-        left: pos.left,
-        top: pos.top,
-        background: "var(--bg-panel)",
-        borderColor: "var(--border)",
-      }}
+      ref={toolbarRef}
+      role="toolbar"
+      aria-label="Canvas actions"
+      className="pointer-events-auto absolute z-[46] flex w-max max-w-full -translate-x-1/2 flex-wrap items-center justify-center"
+      style={{ left: pos?.left, top: pos?.top, visibility: pos ? "visible" : "hidden" }}
     >
-      <Btn title="Duplicate" shortcut="Ctrl+D" onClick={duplicateSelection}>
-        <Copy size={15} />
-      </Btn>
-      <Btn title="Bring to Front" shortcut="Ctrl+]" onClick={bringToFront}>
-        <ArrowUpToLine size={15} />
-      </Btn>
-      <Btn title="Send to Back" shortcut="Ctrl+[" onClick={sendToBack}>
-        <ArrowDownToLine size={15} />
-      </Btn>
-      {isText && (
-        <Btn title={kind === "arc" ? "Make Straight" : "Make Curved"} onClick={curve}>
-          <Spline size={15} className={kind === "arc" ? "text-[var(--accent)]" : ""} />
-        </Btn>
+      <ActionButton title="Duplicate" shortcut="Ctrl+D" onClick={duplicateSelection}>
+        <Copy size={16} />
+      </ActionButton>
+      <ActionButton title="Bring to Front" onClick={bringToFront}>
+        <ArrowUpToLine size={16} />
+      </ActionButton>
+      <ActionButton title="Bring Forward" shortcut="Ctrl+]" onClick={bringForward}>
+        <ChevronUp size={16} />
+      </ActionButton>
+      <ActionButton title="Send Backward" shortcut="Ctrl+[" onClick={sendBackwards}>
+        <ChevronDown size={16} />
+      </ActionButton>
+      <ActionButton title="Send to Back" onClick={sendToBack}>
+        <ArrowDownToLine size={16} />
+      </ActionButton>
+      {kind === "multi" && (
+        <ActionButton title="Group" shortcut="Ctrl+G" onClick={groupSelection}>
+          <Group size={16} />
+        </ActionButton>
       )}
-      <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
-      <Btn title={locked ? "Unlock Layer" : "Lock Layer"} onClick={toggleLock}>
-        {locked ? <Lock size={15} className="text-[var(--accent)]" /> : <Unlock size={15} />}
-      </Btn>
-      <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
-      <Btn title="Delete Layer" shortcut="Del" danger onClick={deleteSelection}>
-        <Trash2 size={15} className="text-[#ef4444]" />
-      </Btn>
+      {kind === "group" && (
+        <ActionButton title="Ungroup" shortcut="Ctrl+Shift+G" onClick={ungroupSelection}>
+          <Ungroup size={16} />
+        </ActionButton>
+      )}
+      {isText && (
+        <ActionButton title={kind === "arc" ? "Make Straight" : "Make Curved"} onClick={curve}>
+          <Spline size={16} />
+        </ActionButton>
+      )}
+      {kind !== "multi" && (
+        <ActionButton title={locked ? "Unlock Layer" : "Lock Layer"} onClick={toggleLock}>
+          {locked ? <Unlock size={16} /> : <Lock size={16} />}
+        </ActionButton>
+      )}
+      <ActionButton title="Delete Layer" shortcut="Del" onClick={deleteSelection}>
+        <Trash2 size={16} />
+      </ActionButton>
     </div>
   );
 }

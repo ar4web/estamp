@@ -10,6 +10,7 @@ import useStampStore from "../store/useStampStore";
 import { APP_NAME } from "../config";
 import { resolveTheme } from "../utils/theme";
 import Tooltip from "./Tooltip";
+import DownloadDialog from "./DownloadDialog";
 
 function ToolBtn({ label, hint, onClick, disabled, children, active }) {
   return (
@@ -138,6 +139,7 @@ export default function TopBar() {
         >
           {resolveTheme(theme) === "dark" ? <Sun size={14} /> : <Moon size={14} />}
         </ToolBtn>
+        <DownloadDialog />
       </div>
     </header>
   );

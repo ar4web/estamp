@@ -1,13 +1,8 @@
 import useStampStore from "../store/useStampStore";
 import { APP_NAME } from "../config";
-import { INK_COLORS } from "../utils/canvas";
-import Tooltip from "./Tooltip";
 
 export default function BottomBar() {
   const selected = useStampStore((s) => s.selected);
-  const zoom = useStampStore((s) => s.zoom);
-  const inkColor = useStampStore((s) => s.inkColor);
-  const setInkColor = useStampStore((s) => s.setInkColor);
 
   return (
     <footer
@@ -32,28 +27,8 @@ export default function BottomBar() {
           </span>
         ) : (
           "Ready"
-        )}{" "}
-        · {Math.round(zoom * 100)}%
+        )}
       </span>
-      {/* Ink palette — one tap recolours the selected layer (or the next object you place). */}
-      <div className="flex shrink-0 items-center gap-1" role="toolbar" aria-label="Ink colour">
-        {INK_COLORS.map((c) => {
-          const on = (inkColor || "").toLowerCase() === c.hex.toLowerCase();
-          return (
-            <Tooltip key={c.hex} label={c.name} side="top" delay={150}>
-              <button
-                type="button"
-                className="ink-swatch"
-                style={{ background: c.hex }}
-                aria-pressed={on}
-                aria-label={`Ink ${c.name}`}
-                title={c.name}
-                onClick={() => setInkColor(c.hex)}
-              />
-            </Tooltip>
-          );
-        })}
-      </div>
     </footer>
   );
 }

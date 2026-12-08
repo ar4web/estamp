@@ -8,29 +8,15 @@ import {
   Crosshair,
   FlipHorizontal,
   FlipVertical,
-  Grid3x3,
-  Plus,
   RotateCcw,
   RotateCw,
-  Ruler,
 } from "lucide-react";
 import useStampStore from "../../store/useStampStore";
 import { alignToPaper, flipSelection, rotateSelection } from "../../utils/actions";
 import { IconBtn } from "../ui";
 
-/**
- * All arrangement icons in one compact group — align to paper, flip, rotate
- * and canvas view toggles. Icon-only with tooltips, no labels or headings.
- */
 export default function ArrangeRow() {
   const selected = useStampStore((s) => s.selected);
-  const showGrid = useStampStore((s) => s.showGrid);
-  const toggleGrid = useStampStore((s) => s.toggleGrid);
-  const showRulers = useStampStore((s) => s.showRulers);
-  const toggleRulers = useStampStore((s) => s.toggleRulers);
-  const showGuides = useStampStore((s) => s.showGuides);
-  const toggleGuides = useStampStore((s) => s.toggleGuides);
-
   const hint = selected ? undefined : "Select a layer first";
 
   return (
@@ -46,15 +32,6 @@ export default function ArrangeRow() {
       <IconBtn icon={RotateCw} label="Rotate +15°" hint="Shift-drag snaps 15°" disabled={!selected} onClick={() => rotateSelection(15)} />
       <IconBtn icon={FlipHorizontal} label="Flip horizontal" disabled={!selected} onClick={() => flipSelection("h")} />
       <IconBtn icon={FlipVertical} label="Flip vertical" disabled={!selected} onClick={() => flipSelection("v")} />
-      <IconBtn
-        icon={Plus}
-        label="Center guides"
-        hint="Cross hair at the paper centre"
-        active={showGuides}
-        onClick={toggleGuides}
-      />
-      <IconBtn icon={Grid3x3} label="Grid" hint="Snap grid overlay" active={showGrid} onClick={toggleGrid} />
-      <IconBtn icon={Ruler} label="Rulers" hint="Millimetre rulers" active={showRulers} onClick={toggleRulers} />
     </div>
   );
 }

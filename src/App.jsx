@@ -1,8 +1,8 @@
-import { useEffect } from "react";
-import { LayoutTemplate, Sliders } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PanelLeft, Sliders } from "lucide-react";
 import TopBar from "./components/TopBar";
 import LeftSidebar from "./components/LeftSidebar";
-import RightPanel from "./components/RightPanel";
+import AdjustmentsSidebar from "./components/AdjustmentsSidebar";
 import CanvasArea from "./components/CanvasArea";
 import ToastHost from "./components/Toast";
 import BottomBar from "./components/BottomBar";
@@ -12,8 +12,8 @@ import useStampStore from "./store/useStampStore";
 import useKeyboard from "./hooks/useKeyboard";
 import useAutoSave from "./hooks/useAutoSave";
 
-function MobileBar() {
-  const { leftOpen, rightOpen, toggleLeft, toggleRight } = useStampStore();
+function MobileBar({ adjustmentsOpen, setAdjustmentsOpen }) {
+  const { leftOpen, toggleLeft } = useStampStore();
   return (
     <nav
       className="z-[60] flex shrink-0 items-center justify-around border-t md:hidden"
@@ -22,26 +22,30 @@ function MobileBar() {
       <button
         type="button"
         className="btn btn-ghost flex-1 flex-col gap-0.5 text-[9px]"
-        aria-label="Templates"
-        title="Templates"
+        aria-label="Controls"
+        title="Controls"
         aria-pressed={leftOpen}
-        onClick={toggleLeft}
+        onClick={() => {
+          setAdjustmentsOpen(false);
+          toggleLeft();
+        }}
         style={leftOpen ? { color: "var(--accent)" } : undefined}
       >
-        <LayoutTemplate size={16} aria-hidden />
-        <span>Templates</span>
+        <PanelLeft size={16} aria-hidden />
+        <span>Controls</span>
       </button>
       <button
         type="button"
         className="btn btn-ghost flex-1 flex-col gap-0.5 text-[9px]"
-        aria-label="Properties"
-        title="Properties"
-        aria-pressed={rightOpen}
-        onClick={toggleRight}
-        style={rightOpen ? { color: "var(--accent)" } : undefined}
+        aria-pressed={adjustmentsOpen}
+        onClick={() => {
+          if (leftOpen) toggleLeft();
+          setAdjustmentsOpen(!adjustmentsOpen);
+        }}
+        style={adjustmentsOpen ? { color: "var(--accent)" } : undefined}
       >
         <Sliders size={16} aria-hidden />
-        <span>Properties</span>
+        <span>Adjustments</span>
       </button>
     </nav>
   );
@@ -51,6 +55,7 @@ export default function App() {
   const theme = useStampStore((s) => s.theme);
   const applyTheme = useStampStore((s) => s.applyTheme);
   const mobile = useIsMobile();
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
 
   useKeyboard();
   useAutoSave(2000);
@@ -69,10 +74,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!mobile) return;
+    if (!mobile) {
+      setAdjustmentsOpen(false);
+      return;
+    }
     const store = useStampStore.getState();
     if (store.leftOpen) store.toggleLeft();
-    if (store.rightOpen) store.toggleRight();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mobile]);
 
@@ -84,10 +91,10 @@ export default function App() {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <LeftSidebar />
         <CanvasArea />
-        <RightPanel />
+        <AdjustmentsSidebar mobile={mobile} open={adjustmentsOpen} onClose={() => setAdjustmentsOpen(false)} />
       </div>
       <BottomBar />
-      <MobileBar />
+      <MobileBar adjustmentsOpen={adjustmentsOpen} setAdjustmentsOpen={setAdjustmentsOpen} />
 
       <ToastHost />
     </div>

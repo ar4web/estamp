@@ -4,6 +4,7 @@ import {
   CANVAS_SIZE,
   deserialize,
   rebuildArc,
+  setCanvasColor as applyCanvasColor,
   serialize,
 } from "../utils/canvas";
 import * as storage from "../utils/storage";
@@ -45,11 +46,13 @@ export const useStampStore = create((set, get) => ({
   showRulers: false,
   showGrid: false,
   setZoom: (z) => {
+    const requested = Number(z);
+    if (!Number.isFinite(requested)) return;
+    const zoom = Math.min(4, Math.max(0.5, requested));
     const c = get().canvas;
-    const zoom = Math.min(4, Math.max(0.5, Number(z) || 1));
     if (c) {
-      c.setZoom(zoom);
       c.setDimensions({ width: CANVAS_SIZE * zoom, height: CANVAS_SIZE * zoom });
+      c.setZoom(zoom);
       c.requestRenderAll();
     }
     set({ zoom });
@@ -171,12 +174,16 @@ export const useStampStore = create((set, get) => ({
   /* ---------------- colours --------------- */
   canvasColor: storage.getPrefs().canvasColor ?? "",
   workspaceColor: storage.getPrefs().workspaceColor ?? "",
+  setCanvasColor: (canvasColor) => {
+    const color = canvasColor || "";
+    storage.setPrefs({ canvasColor: color });
+    applyCanvasColor(get().canvas, color);
+    set({ canvasColor: color });
+  },
 
   /* ---------------- panels ---------------- */
   leftOpen: true,
-  rightOpen: true,
   toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
-  toggleRight: () => set((s) => ({ rightOpen: !s.rightOpen })),
   pulseTemplates: false,
   setPulseTemplates: (v) => set({ pulseTemplates: v }),
 

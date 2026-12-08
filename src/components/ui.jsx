@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlignVerticalSpaceAround,
   Check,
+  ChevronDown,
+  ChevronUp,
   ChevronsLeftRight,
   Circle,
   Droplet,
@@ -133,34 +135,54 @@ function CompactNumber({ value, min, max, step, onChange, suffix, label }) {
   };
 
   return (
-    <input
-      type="number"
-      aria-label={label}
-      className="slider-num-input"
-      value={draft}
-      step={step}
-      onChange={(e) => {
-        setEditing(true);
-        setDraft(e.target.value);
-      }}
-      onBlur={(e) => {
-        setEditing(false);
-        commit(e.target.value);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          commit(e.currentTarget.value);
-          e.currentTarget.blur();
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          bump(1, e);
-        } else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          bump(-1, e);
-        }
-      }}
-      title={suffix ? `Value in ${suffix} · drag to scrub` : "Drag to scrub"}
-    />
+    <>
+      <input
+        type="number"
+        aria-label={label}
+        className="slider-num-input"
+        value={draft}
+        step={step}
+        onChange={(e) => {
+          setEditing(true);
+          setDraft(e.target.value);
+        }}
+        onBlur={(e) => {
+          setEditing(false);
+          commit(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            commit(e.currentTarget.value);
+            e.currentTarget.blur();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            bump(1, e);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            bump(-1, e);
+          }
+        }}
+        title={suffix ? `Value in ${suffix} · use arrows to adjust` : "Use arrows to adjust"}
+      />
+      <span className="slider-stepper" aria-label={`${label} step controls`}>
+        <button
+          type="button"
+          aria-label={`Increase ${label}`}
+          title={`Increase ${label}`}
+          disabled={Number(value) >= max}
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); bump(1, e); }}
+        ><ChevronUp size={9} aria-hidden /></button>
+        <button
+          type="button"
+          aria-label={`Decrease ${label}`}
+          title={`Decrease ${label}`}
+          disabled={Number(value) <= min}
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); bump(-1, e); }}
+        ><ChevronDown size={9} aria-hidden /></button>
+      </span>
+    </>
   );
 }
 

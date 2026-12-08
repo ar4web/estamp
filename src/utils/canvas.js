@@ -16,6 +16,7 @@ import {
 import { distressCanvasElement, stampifyCanvasElement } from "./texture";
 import { isRTL, toVisualClusters } from "./arabic";
 import { fieldText } from "./fields";
+import { slugName } from "./print";
 import { applyObjectControls, wireShiftSnap } from "./rotate";
 import { ensureFonts, fabricFamily, plainFamily } from "./fonts";
 
@@ -524,6 +525,41 @@ export function downloadURL(url, filename) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+export function downloadStampImage(canvas, name, format) {
+  const filename = slugName(name, format === "jpeg" ? "jpg" : format);
+  const viewport = canvas.viewportTransform;
+  const background = canvas.backgroundColor;
+
+  // Render the full artboard at its original coordinates, independent of editor zoom.
+  canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+  canvas.backgroundColor = format === "jpeg" ? "#ffffff" : "";
+  try {
+    if (format === "svg") {
+      const svg = canvas.toSVG({
+        width: String(CANVAS_SIZE),
+        height: String(CANVAS_SIZE),
+        viewBox: { x: 0, y: 0, width: CANVAS_SIZE, height: CANVAS_SIZE },
+      });
+      const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+      try {
+        downloadURL(url, filename);
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+      return;
+    }
+
+    const image = canvas.toCanvasElement(3, { width: CANVAS_SIZE, height: CANVAS_SIZE });
+    const url = image.toDataURL(`image/${format}`, 0.92);
+    if (url === "data:,") throw new Error("Image rendering returned no data");
+    downloadURL(url, filename);
+  } finally {
+    canvas.backgroundColor = background;
+    canvas.setViewportTransform(viewport);
+    canvas.requestRenderAll();
+  }
 }
 
 /** Calculates the collective bounding box of all visible stamp objects on the canvas. */

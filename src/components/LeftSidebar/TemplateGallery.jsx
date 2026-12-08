@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { TEMPLATES } from "../../templates";
 import { renderTemplateThumb } from "../../utils/canvas";
 import { loadTemplate } from "../../utils/actions";
-import PresetTemplates from "./PresetTemplates";
 
 const cache = new Map();
 
@@ -48,7 +47,7 @@ export function useTemplateThumbs(list = TEMPLATES) {
 export function TemplateCard({ tpl, thumb, onClick }) {
   return (
     <div
-      className="group relative overflow-hidden border"
+      className="template-card group relative overflow-hidden border"
       style={{ borderColor: "var(--border-soft)", background: "var(--bg-sunken)" }}
     >
       <button
@@ -59,7 +58,7 @@ export function TemplateCard({ tpl, thumb, onClick }) {
         className="block w-full"
       >
         <span
-          className="checkerboard grid aspect-square w-full place-items-center p-1"
+          className="checkerboard grid aspect-square w-full place-items-center p-2"
           style={{ backgroundSize: "10px 10px" }}
         >
           {thumb ? (
@@ -77,6 +76,7 @@ export function TemplateCard({ tpl, thumb, onClick }) {
           )}
         </span>
         <span className="template-card-label" title={tpl.name}>{tpl.name}</span>
+        <span className="template-card-category">{tpl.cat}</span>
       </button>
 
       {tpl.logo && (
@@ -99,12 +99,36 @@ export function TemplateCard({ tpl, thumb, onClick }) {
 
 export default function TemplateGallery() {
   const thumbs = useTemplateThumbs();
+  const [category, setCategory] = useState("All");
+  const categories = useMemo(
+    () => ["All", ...new Set(TEMPLATES.map((tpl) => tpl.cat).filter(Boolean))],
+    []
+  );
+  const visibleTemplates = category === "All"
+    ? TEMPLATES
+    : TEMPLATES.filter((tpl) => tpl.cat === category);
 
   return (
-    <div className="template-gallery space-y-3">
-      <p className="panel-hint">Choose a layout to start a stamp.</p>
-      <div className="grid grid-cols-3 gap-1.5">
-        {TEMPLATES.map((tpl) => (
+    <div className="template-gallery">
+      <div className="template-gallery-meta">
+        <span>{visibleTemplates.length} stamp designs</span>
+        <span>Choose a starting point</span>
+      </div>
+      <div className="template-categories" role="toolbar" aria-label="Filter templates by category">
+        {categories.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={`template-category ${category === item ? "is-active" : ""}`}
+            aria-pressed={category === item}
+            onClick={() => setCategory(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <div className="template-showcase">
+        {visibleTemplates.map((tpl) => (
           <TemplateCard
             key={tpl.id}
             tpl={tpl}
@@ -113,8 +137,6 @@ export default function TemplateGallery() {
           />
         ))}
       </div>
-
-      <PresetTemplates />
     </div>
   );
 }
