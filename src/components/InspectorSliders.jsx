@@ -89,15 +89,15 @@ export default function InspectorSliders({ obj, kind }) {
       </div>
       <fieldset disabled={!isText} className={!isText ? unavailable : undefined}>
         <legend className="section-heading">Straight text</legend>
-        <Slider label="Size" value={isText ? Math.round(obj.fontSize ?? 36) : 36} min={6} max={160}
+        <Slider label="Font size" value={isText ? Math.round(obj.fontSize ?? 36) : 36} min={6} max={160}
           onChange={(v) => updateText({ fontSize: v })} suffix="px" resetValue={36} />
-        <Slider label="Height" value={isText ? Math.round((obj.scaleY ?? 1) * 100) : 100} min={50} max={250} step={5}
+        <Slider label="Text height" value={isText ? Math.round((obj.scaleY ?? 1) * 100) : 100} min={50} max={250} step={5}
           onChange={(v) => updateText({ scaleY: v / 100 })} suffix="%" resetValue={100} />
         <fieldset disabled={isText && isRTL(obj.text)} className={isText && isRTL(obj.text) ? unavailable : undefined} aria-label="Letter spacing">
-          <Slider label="Track" value={isText ? obj.charSpacing ?? 0 : 0} min={-100} max={800} step={10}
+          <Slider label="Letter spacing" value={isText ? obj.charSpacing ?? 0 : 0} min={-100} max={800} step={10}
             onChange={(v) => updateText({ charSpacing: v })} resetValue={0} />
         </fieldset>
-        <Slider label="Leading" value={isText ? obj.lineHeight ?? 1.16 : 1.16} min={0.6} max={2.5} step={0.02}
+        <Slider label="Line spacing" value={isText ? obj.lineHeight ?? 1.16 : 1.16} min={0.6} max={2.5} step={0.02}
           onChange={(v) => updateText({ lineHeight: v })} resetValue={1.16} />
       </fieldset>
       <fieldset disabled={!isArc} className={!isArc ? unavailable : undefined}>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AlignVerticalSpaceAround,
   Check,
@@ -187,10 +187,10 @@ function CompactNumber({ value, min, max, step, onChange, suffix, label }) {
 }
 
 const SLIDER_ICONS = {
-  Size: Type,
-  Height: MoveVertical,
-  Track: ChevronsLeftRight,
-  Leading: AlignVerticalSpaceAround,
+  "Font size": Type,
+  "Text height": MoveVertical,
+  "Letter spacing": ChevronsLeftRight,
+  "Line spacing": AlignVerticalSpaceAround,
   Radius: Circle,
   Spread: ChevronsLeftRight,
   Scale: Scaling,
@@ -200,11 +200,6 @@ const SLIDER_ICONS = {
   "Corner radius": Frame,
 };
 
-/**
- * One tight 28px row: icon | slim slider | scrubbable value.
- * Icon-only — no visible label; the icon + aria-label + tooltip carry meaning.
- * Optional preset chips, double-click reset, live badge while dragging.
- */
 export function Slider({
   label,
   value,
@@ -218,6 +213,7 @@ export function Slider({
   resetValue,
   format,
 }) {
+  const inputId = useId();
   const [local, setLocal] = useState(value);
   const [dragging, setDragging] = useState(false);
   const timer = useRef(null);
@@ -305,19 +301,18 @@ export function Slider({
 
   return (
     <div className="slider-control">
+      <label className="slider-label" htmlFor={inputId}>
+        {ResolvedIcon && <ResolvedIcon size={14} aria-hidden />}
+        {label}
+      </label>
       <div
-        className="slider-row slider-row-icon"
+        className="slider-row"
         onDoubleClick={reset}
         title={resetValue !== undefined ? `${label} — double-click to reset` : label}
       >
-        <Tooltip label={label} side="top" delay={150}>
-          <span className="slider-label slider-icon" aria-hidden>
-            {ResolvedIcon ? <ResolvedIcon size={13} /> : null}
-          </span>
-        </Tooltip>
         <input
+          id={inputId}
           type="range"
-          aria-label={label}
           min={min}
           max={max}
           step={step}
