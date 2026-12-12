@@ -1,14 +1,21 @@
-import { Maximize2, Minus, Plus, Ruler, Grid3x3 } from "lucide-react";
+import { CircleOff, Maximize2, Minus, Plus, Ruler, Grid3x3, Droplet } from "lucide-react";
 import useStampStore from "../../store/useStampStore";
 import Tooltip from "../Tooltip";
 
 export default function ZoomControls() {
-  const { zoom, setZoom, zoomBy, showRulers, toggleRulers, showGrid, toggleGrid } =
-    useStampStore();
+  const zoom = useStampStore((s) => s.zoom);
+  const setZoom = useStampStore((s) => s.setZoom);
+  const zoomBy = useStampStore((s) => s.zoomBy);
+  const showRulers = useStampStore((s) => s.showRulers);
+  const toggleRulers = useStampStore((s) => s.toggleRulers);
+  const showGrid = useStampStore((s) => s.showGrid);
+  const toggleGrid = useStampStore((s) => s.toggleGrid);
+  const canvasColor = useStampStore((s) => s.canvasColor);
+  const setCanvasColor = useStampStore((s) => s.setCanvasColor);
 
   return (
     <div
-      className="flex h-9 shrink-0 items-center justify-center gap-1 border-t px-2"
+      className="zoom-controls flex h-10 shrink-0 items-center justify-center gap-1 border-t px-2"
       style={{
         background: "var(--bg-panel)",
         borderColor: "var(--border)",
@@ -49,16 +56,7 @@ export default function ZoomControls() {
           <Minus size={14} />
         </button>
       </Tooltip>
-      <input
-        type="range"
-        min={50}
-        max={400}
-        step={5}
-        value={Math.round(zoom * 100)}
-        onChange={(e) => setZoom(Number(e.target.value) / 100)}
-        className="h-7 w-28 cursor-ew-resize sm:w-40"
-        aria-label="Canvas zoom"
-      />
+      <output className="zoom-percent" aria-live="polite">{Math.round(zoom * 100)}%</output>
       <Tooltip label="Zoom in" side="top">
         <button
           type="button"
@@ -78,6 +76,28 @@ export default function ZoomControls() {
         >
           <Maximize2 size={14} />
         </button>
+      </Tooltip>
+      <span className="mx-0.5 h-4 w-px" style={{ background: "var(--border)" }} />
+      <Tooltip label="Stamp surface color" hint="Pick the stamp background" side="top">
+        <label className="zoom-color-picker" aria-label="Choose stamp surface color">
+          <Droplet size={15} aria-hidden />
+          <input
+            type="color"
+            aria-label="Stamp surface color"
+            value={canvasColor || "#ffffff"}
+            onChange={(e) => setCanvasColor(e.target.value)}
+          />
+        </label>
+      </Tooltip>
+      <Tooltip label="Transparent background" side="top">
+        <button
+          type="button"
+          className="btn btn-icon h-7 w-7 p-0"
+          aria-label="Make stamp background transparent"
+          aria-pressed={!canvasColor}
+          onClick={() => setCanvasColor("")}
+          style={!canvasColor ? { color: "var(--accent)" } : undefined}
+        ><CircleOff size={14} aria-hidden /></button>
       </Tooltip>
     </div>
   );

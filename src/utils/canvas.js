@@ -16,7 +16,7 @@ import {
 import { distressCanvasElement, stampifyCanvasElement } from "./texture";
 import { isRTL, toVisualClusters } from "./arabic";
 import { fieldText } from "./fields";
-import { printPixels, slugName, withCmykSafe } from "./print";
+import { slugName } from "./print";
 import { applyObjectControls, wireShiftSnap } from "./rotate";
 import { ensureFonts, fabricFamily, plainFamily } from "./fonts";
 
@@ -160,10 +160,20 @@ function enableMouseRotate(canvas, accent) {
   canvas.on("selection:updated", paintSel);
 }
 
-export function styleSelection(canvas, accent = "#c4a574") {
-  canvas.selectionColor = "rgba(196,165,116,0.16)";
+/** "#rrggbb" + opacity → "rgba(r, g, b, a)". Returns null for non-hex input. */
+export function hexToRgba(hex, alpha = 0.16) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+export function styleSelection(canvas, accent = "#c4a574", lineWidth) {
+  canvas.selectionColor = hexToRgba(accent, 0.16) || "rgba(196,165,116,0.16)";
   canvas.selectionBorderColor = accent;
-  canvas.selectionLineWidth = 1;
+  // Only override the width when one is passed — re-styling the selection
+  // (e.g. after an accent change) must not clobber the saved width.
+  if (lineWidth != null) canvas.selectionLineWidth = lineWidth;
   enableMouseRotate(canvas, accent);
   wireShiftSnap(canvas);
 }
@@ -252,7 +262,7 @@ export function makeArcText(options = {}) {
 }
 
 /** Rebuilds an arc group in place preserving transform + z-index. */
-export function rebuildArc(canvas, group, patch) {
+export function rebuildArc(canvas, group, patch, { select = true } = {}) {
   const meta = { ...(group.stampMeta || {}), ...patch };
   const index = canvas.getObjects().indexOf(group);
   const next = makeArcText({
@@ -274,9 +284,25 @@ export function rebuildArc(canvas, group, patch) {
   next.visible = group.visible;
   canvas.remove(group);
   canvas.insertAt(index < 0 ? canvas.getObjects().length : index, next);
-  canvas.setActiveObject(next);
+  if (select) canvas.setActiveObject(next);
   canvas.requestRenderAll();
   return next;
+}
+
+/**
+ * Recalculate every arc path after fonts are ready. Fabric measures each
+ * glyph at construction time; rebuilding once the real webfont is available
+ * keeps the letters on the curve instead of collapsing into the centre.
+ */
+export function refreshArcText(canvas) {
+  canvas.getObjects().slice().forEach((obj) => {
+    if (obj?.stampMeta?.kind === "arc") {
+      rebuildArc(canvas, obj, {}, { select: false });
+    }
+  });
+  if (typeof canvas.discardActiveObject === "function") canvas.discardActiveObject();
+  if (typeof canvas.requestRenderAll === "function") canvas.requestRenderAll();
+  return canvas;
 }
 
 /* ------------------------------------------------------------------ */
@@ -462,6 +488,8 @@ export function applyTemplate(canvas, template) {
   canvas.remove(...canvas.getObjects());
   templateSpecs(template).forEach((s) => canvas.add(createSpecObject(s)));
   canvas.discardActiveObject();
+  // Second pass with loaded fonts: arc glyph widths/path are now correct.
+  refreshArcText(canvas);
   canvas.requestRenderAll();
   return canvas;
 }
@@ -477,6 +505,7 @@ export async function renderTemplateThumb(template, size = 150, ink = "#111") {
     backgroundColor: undefined,
   });
   specs.forEach((s) => sc.add(createSpecObject(s)));
+  refreshArcText(sc);
   const scale = size / CANVAS_SIZE;
   sc.setZoom(scale);
   sc.renderAll();
@@ -496,6 +525,41 @@ export function downloadURL(url, filename) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+export function downloadStampImage(canvas, name, format) {
+  const filename = slugName(name, format === "jpeg" ? "jpg" : format);
+  const viewport = canvas.viewportTransform;
+  const background = canvas.backgroundColor;
+
+  // Render the full artboard at its original coordinates, independent of editor zoom.
+  canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+  canvas.backgroundColor = format === "jpeg" ? "#ffffff" : "";
+  try {
+    if (format === "svg") {
+      const svg = canvas.toSVG({
+        width: String(CANVAS_SIZE),
+        height: String(CANVAS_SIZE),
+        viewBox: { x: 0, y: 0, width: CANVAS_SIZE, height: CANVAS_SIZE },
+      });
+      const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+      try {
+        downloadURL(url, filename);
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+      return;
+    }
+
+    const image = canvas.toCanvasElement(3, { width: CANVAS_SIZE, height: CANVAS_SIZE });
+    const url = image.toDataURL(`image/${format}`, 0.92);
+    if (url === "data:,") throw new Error("Image rendering returned no data");
+    downloadURL(url, filename);
+  } finally {
+    canvas.backgroundColor = background;
+    canvas.setViewportTransform(viewport);
+    canvas.requestRenderAll();
+  }
 }
 
 /** Calculates the collective bounding box of all visible stamp objects on the canvas. */
@@ -521,145 +585,6 @@ export function getStampBounds(canvas, padding = 16) {
     width: Math.max(20, right - left),
     height: Math.max(20, bottom - top),
   };
-}
-
-/**
- * Temporarily resets zoom/viewport so renders always cover the full artboard.
- * When transparentOnly is true (default), removes canvas background during export
- * so ONLY what is on the canvas (stamp artwork) is exported with transparent background.
- */
-function withNeutralViewport(canvas, fn, { transparentOnly = true } = {}) {
-  const vpt = [...canvas.viewportTransform];
-  const w = canvas.getWidth();
-  const h = canvas.getHeight();
-  const originalBg = canvas.backgroundColor;
-  canvas.discardActiveObject();
-  
-  if (transparentOnly) {
-    canvas.backgroundColor = null;
-  }
-  canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-  canvas.setDimensions({ width: CANVAS_SIZE, height: CANVAS_SIZE });
-  canvas.renderAll();
-  try {
-    return fn();
-  } finally {
-    canvas.backgroundColor = originalBg;
-    canvas.setDimensions({ width: w, height: h });
-    canvas.setViewportTransform(vpt);
-    canvas.renderAll();
-  }
-}
-
-function padBleedDataUrl(dataUrl, art, bleed, format, quality, background) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement("canvas");
-      c.width = art + bleed * 2;
-      c.height = art + bleed * 2;
-      const ctx = c.getContext("2d");
-      if (format === "jpeg" || background) {
-        ctx.fillStyle = background || "#ffffff";
-        ctx.fillRect(0, 0, c.width, c.height);
-      }
-      ctx.drawImage(img, bleed, bleed, art, art);
-      const mime = format === "jpeg" ? "image/jpeg" : "image/png";
-      resolve(c.toDataURL(mime, quality));
-    };
-    img.onerror = reject;
-    img.src = dataUrl;
-  });
-}
-
-async function rasterExport(canvas, format, multiplier, filename, options = {}) {
-  const transparentOnly = format === "jpeg" ? false : options.transparentOnly !== false;
-  const trim = options.trim === true;
-  const quality = options.quality ?? 0.92;
-  const ext = format === "jpeg" ? "jpg" : format;
-  const print = options.sizeMm && options.dpi
-    ? printPixels(options.sizeMm, options.dpi, options.bleedMm || 0)
-    : null;
-  const mult = print ? print.art / CANVAS_SIZE : multiplier;
-
-  const render = () =>
-    withNeutralViewport(
-      canvas,
-      () => {
-        const exportOpts = {
-          format,
-          multiplier: mult,
-          enableRetinaScaling: false,
-          quality,
-        };
-        if (trim) {
-          const bounds = getStampBounds(canvas);
-          if (bounds) {
-            exportOpts.left = bounds.left;
-            exportOpts.top = bounds.top;
-            exportOpts.width = bounds.width;
-            exportOpts.height = bounds.height;
-          }
-        }
-        return canvas.toDataURL(exportOpts);
-      },
-      { transparentOnly }
-    );
-
-  let url = options.cmykSafe ? withCmykSafe(canvas, render) : render();
-  if (print && print.bleed > 0) {
-    url = await padBleedDataUrl(
-      url,
-      print.art,
-      print.bleed,
-      format,
-      quality,
-      transparentOnly ? null : canvas.backgroundColor || "#ffffff"
-    );
-  }
-  const name = filename || slugName(options.name || `stamp-${Date.now()}`, ext);
-  downloadURL(url, name);
-  return name;
-}
-
-export function exportPNG(canvas, multiplier = 3, filename, options = {}) {
-  return rasterExport(canvas, "png", multiplier, filename, options);
-}
-
-export function exportJPG(canvas, multiplier = 3, filename, options = {}) {
-  return rasterExport(canvas, "jpeg", multiplier, filename, { ...options, transparentOnly: false });
-}
-
-export function exportSVG(canvas, filename, options = {}) {
-  const transparentOnly = options.transparentOnly !== false;
-  const render = () =>
-    withNeutralViewport(
-      canvas,
-      () => canvas.toSVG({ suppressPreamble: false }),
-      { transparentOnly }
-    );
-  const svg = options.cmykSafe ? withCmykSafe(canvas, render) : render();
-  const url = URL.createObjectURL(
-    new Blob([svg], { type: "image/svg+xml;charset=utf-8" })
-  );
-  const name = filename || slugName(options.name || `stamp-${Date.now()}`, "svg");
-  downloadURL(url, name);
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  return name;
-}
-
-export function thumbnail(canvas, size = 170) {
-  try {
-    return withNeutralViewport(canvas, () =>
-      canvas.toDataURL({
-        format: "png",
-        multiplier: size / CANVAS_SIZE,
-        enableRetinaScaling: false,
-      })
-    );
-  } catch {
-    return null;
-  }
 }
 
 export const serialize = (canvas) => canvas.toObject(EXTRA_PROPS);
@@ -895,6 +820,35 @@ export function selectionKind(obj) {
   if (["textbox", "i-text", "text"].includes(obj.type)) return "text";
   if (obj.type === "group") return "group";
   return "shape";
+}
+
+/** Picks the main editable text layer of a freshly loaded template. */
+export function findPrimaryTextLayer(canvas) {
+  if (!canvas) return null;
+  const center = CANVAS_SIZE / 2;
+  let best = null;
+  let fallback = null;
+  let bestScore = -Infinity;
+  canvas.getObjects().forEach((obj) => {
+    if (!fallback && obj.visible !== false && !obj.lockedLayer && obj.selectable !== false && obj.evented !== false) {
+      fallback = obj;
+    }
+    const kind = selectionKind(obj);
+    if (kind !== "text" && kind !== "arc") return;
+    if (obj.lockedLayer || obj.visible === false || obj.selectable === false || obj.evented === false) return;
+    const fontSize = Number(kind === "arc" ? obj.stampMeta?.fontSize : obj.fontSize) || 0;
+    const x = Number(obj.left) || center;
+    const y = Number(obj.top) || center;
+    const distance = Math.hypot(x - center, y - center);
+    const straightBonus = kind === "text" ? 1000 : 0;
+    const fieldPenalty = obj.stampMeta?.field ? 250 : 0;
+    const score = straightBonus + fontSize * 12 - distance - fieldPenalty;
+    if (score > bestScore) {
+      bestScore = score;
+      best = obj;
+    }
+  });
+  return best || fallback;
 }
 
 /* ------------------------------------------------------------------ */

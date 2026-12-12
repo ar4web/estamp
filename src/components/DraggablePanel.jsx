@@ -15,20 +15,22 @@ export function useIsMobile(breakpoint = 768) {
   return mobile;
 }
 
+/**
+ * Anchored side panel with a named header and a clear collapse control.
+ */
 export default function DraggablePanel({
   title,
-  icon: Icon,
   width = 300,
   side = "left",
   open,
   onClose,
-  actions,
   children,
+  pad = true,
+  background,
+  className = "",
 }) {
   const mobile = useIsMobile();
   const hoverTimer = useRef(null);
-  const [dockWidth, setDockWidth] = useState(width);
-  const drag = useRef(null);
 
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
@@ -38,24 +40,6 @@ export default function DraggablePanel({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mobile, open, onClose]);
-
-  const startResize = (e) => {
-    e.preventDefault();
-    drag.current = { startX: e.clientX, startW: dockWidth };
-    const onMove = (ev) => {
-      if (!drag.current) return;
-      const dx = ev.clientX - drag.current.startX;
-      const next = side === "right" ? drag.current.startW - dx : drag.current.startW + dx;
-      setDockWidth(Math.min(480, Math.max(280, next)));
-    };
-    const onUp = () => {
-      drag.current = null;
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
 
   const collapseBtn = (
     <button
@@ -77,25 +61,19 @@ export default function DraggablePanel({
 
   const header = (
     <div
-      className="flex h-10 shrink-0 items-center gap-1.5 border-b px-2"
+      className="panel-header flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3"
       style={{ borderColor: "var(--border)", background: "var(--bg-raised)" }}
     >
-      {side === "right" && !mobile && collapseBtn}
-      {actions ? (
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-0.5">{actions}</div>
-      ) : (
-        <>
-          {Icon && <Icon size={14} style={{ color: "var(--accent)" }} aria-hidden />}
-          <h2 className="flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.08em]">
-            {title}
-          </h2>
-        </>
-      )}
-      {(side !== "right" || mobile) && collapseBtn}
+      <h2 className="panel-heading min-w-0 flex-1 truncate">{title}</h2>
+      {collapseBtn}
     </div>
   );
 
-  const body = <div className="scroll-thin flex-1 overflow-y-auto p-3.5">{children}</div>;
+  const body = pad ? (
+    <div className="scroll-thin flex-1 overflow-y-auto p-3.5">{children}</div>
+  ) : (
+    <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+  );
 
   if (mobile) {
     return (
@@ -106,9 +84,9 @@ export default function DraggablePanel({
         <aside
           aria-label={title}
           aria-hidden={!open}
-          className="fixed inset-x-0 bottom-0 z-[50] flex h-[70vh] flex-col border-t shadow-2xl"
+          className={`fixed inset-x-0 bottom-0 z-[50] flex h-[70vh] flex-col border-t shadow-2xl ${className}`}
           style={{
-            background: "var(--bg-panel)",
+            background: background || "var(--bg-panel)",
             borderColor: "var(--border)",
             transform: open ? "translateY(0)" : "translateY(103%)",
             transition: "transform 0.2s ease",
@@ -145,26 +123,13 @@ export default function DraggablePanel({
   }
 
   return (
-    <div className="relative h-full shrink-0" style={{ width: dockWidth }}>
-      <aside
-        aria-label={title}
-        className="flex h-full flex-col overflow-hidden border"
-        style={{ background: "var(--bg-panel)", borderColor: "var(--border)" }}
-      >
-        {header}
-        {body}
-      </aside>
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={`Resize ${title}`}
-        onMouseDown={startResize}
-        className="absolute top-0 z-10 h-full w-2 cursor-ew-resize"
-        style={{
-          [side === "right" ? "left" : "right"]: 0,
-          background: "transparent",
-        }}
-      />
-    </div>
+    <aside
+      aria-label={title}
+      className={`flex h-full shrink-0 flex-col overflow-hidden border ${className}`}
+      style={{ width: typeof width === "number" ? `min(${width}px, 36vw)` : width, background: background || "var(--bg-panel)", borderColor: "var(--border)" }}
+    >
+      {header}
+      {body}
+    </aside>
   );
 }

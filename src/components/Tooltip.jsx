@@ -50,7 +50,7 @@ export default function Tooltip({
   hint,
   shortcut,
   side,
-  delay = 180,
+  delay = 100,
   className = "",
   children,
 }) {
@@ -99,8 +99,8 @@ export default function Tooltip({
     <span
       ref={triggerRef}
       className={`relative inline-flex ${className}`.trim()}
-      onMouseEnter={show}
-      onMouseLeave={hide}
+      onPointerEnter={show}
+      onPointerLeave={hide}
       onFocus={show}
       onBlur={hide}
       onMouseDown={hide}

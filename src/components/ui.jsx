@@ -1,11 +1,63 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  AlignVerticalSpaceAround,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ChevronsLeftRight,
+  Circle,
+  Droplet,
+  Frame,
+  MoveVertical,
+  RotateCw,
+  Ruler,
+  Scaling,
+  Type,
+} from "lucide-react";
+import Tooltip from "./Tooltip";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const round = (v, step) => {
   const d = (String(step).split(".")[1] || "").length;
   return Number(v.toFixed(d));
 };
+
+/**
+ * Icon-only button with a hover/focus tooltip — the shared primitive for the
+ * icon-first tool panels. The visible UI carries no text; the tooltip and the
+ * aria-label do the labelling.
+ */
+export function IconBtn({
+  icon: Icon,
+  label,
+  hint,
+  onClick,
+  active,
+  side = "top",
+  size = 16,
+  disabled,
+  className = "",
+}) {
+  return (
+    <Tooltip label={label} hint={hint} side={side} className="w-full">
+      <button
+        type="button"
+        className={`tool-icon-btn ${active ? "is-on" : ""} ${className}`}
+        aria-label={label}
+        aria-pressed={active ?? undefined}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        <Icon size={size} strokeWidth={1.75} aria-hidden />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** Hairline separator used to break icon-only panels into groups. */
+export function Divider() {
+  return <div className="tool-divider" role="separator" aria-hidden />;
+}
 
 export function Row({ label, hint, children, className = "" }) {
   return (
@@ -22,27 +74,6 @@ export function Row({ label, hint, children, className = "" }) {
       )}
       {children}
     </div>
-  );
-}
-
-export function Fold({ title, hint, open = true, children }) {
-  const [on, setOn] = useState(open);
-  return (
-    <section className="fold">
-      <button
-        type="button"
-        className={`fold-head ${on ? "is-open" : ""}`}
-        aria-expanded={on}
-        onClick={() => setOn((v) => !v)}
-      >
-        <span className="label">{title}</span>
-        <span className="fold-meta">
-          {hint && <span className="fold-hint">{hint}</span>}
-          {on ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
-        </span>
-      </button>
-      {on && <div className="fold-body">{children}</div>}
-    </section>
   );
 }
 
@@ -77,14 +108,16 @@ export function Checkbox({ label, checked, onChange, hint }) {
   );
 }
 
-/** Narrow value box (20% of the row) with two small stacked arrows. */
-function MicroNumber({ value, min, max, step, onChange, suffix, "aria-label": ariaLabel }) {
+/** Compact value box: type, arrow keys, or drag horizontally to scrub. */
+function CompactNumber({ value, min, max, step, onChange, suffix, label }) {
   const [draft, setDraft] = useState(String(value ?? ""));
-  const focused = useRef(false);
+  const [editing, setEditing] = useState(false);
 
+  // While scrubbing, the parent pushes new values; follow them unless the
+  // user is actively typing (otherwise a blur would restore a stale draft).
   useEffect(() => {
-    if (!focused.current) setDraft(String(value ?? ""));
-  }, [value]);
+    if (!editing) setDraft(String(value ?? ""));
+  }, [value, editing]);
 
   const commit = (raw) => {
     const n = parseFloat(raw);
@@ -102,25 +135,19 @@ function MicroNumber({ value, min, max, step, onChange, suffix, "aria-label": ar
   };
 
   return (
-    <div
-      className="flex shrink-0 items-stretch self-stretch overflow-hidden border"
-      style={{
-        width: 52,
-        background: "var(--bg-sunken)",
-        borderColor: "var(--border-soft)",
-      }}
-    >
+    <>
       <input
         type="number"
-        aria-label={ariaLabel}
-        className="min-w-0 flex-1 bg-transparent px-1 text-center text-[10px] font-medium tabular-nums outline-none"
-        style={{ color: "var(--text)" }}
+        aria-label={label}
+        className="slider-num-input"
         value={draft}
         step={step}
-        onFocus={() => (focused.current = true)}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          setEditing(true);
+          setDraft(e.target.value);
+        }}
         onBlur={(e) => {
-          focused.current = false;
+          setEditing(false);
           commit(e.target.value);
         }}
         onKeyDown={(e) => {
@@ -135,24 +162,44 @@ function MicroNumber({ value, min, max, step, onChange, suffix, "aria-label": ar
             bump(-1, e);
           }
         }}
-        title={suffix ? `Value in ${suffix}` : undefined}
+        title={suffix ? `Value in ${suffix} · use arrows to adjust` : "Use arrows to adjust"}
       />
-      <span className="micro-stepper">
-        <button type="button" tabIndex={-1} aria-label="Increase" onClick={(e) => bump(1, e)}>
-          <ChevronUp size={9} />
-        </button>
-        <button type="button" tabIndex={-1} aria-label="Decrease" onClick={(e) => bump(-1, e)}>
-          <ChevronDown size={9} />
-        </button>
+      <span className="slider-stepper" aria-label={`${label} step controls`}>
+        <button
+          type="button"
+          aria-label={`Increase ${label}`}
+          title={`Increase ${label}`}
+          disabled={Number(value) >= max}
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); bump(1, e); }}
+        ><ChevronUp size={9} aria-hidden /></button>
+        <button
+          type="button"
+          aria-label={`Decrease ${label}`}
+          title={`Decrease ${label}`}
+          disabled={Number(value) <= min}
+          onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); bump(-1, e); }}
+        ><ChevronDown size={9} aria-hidden /></button>
       </span>
-    </div>
+    </>
   );
 }
 
-/**
- * 80% slider track + 20% value box on one line.
- * Dragging is debounced (100ms); typing and stepping apply immediately.
- */
+const SLIDER_ICONS = {
+  "Font size": Type,
+  "Text height": MoveVertical,
+  "Letter spacing": ChevronsLeftRight,
+  "Line spacing": AlignVerticalSpaceAround,
+  Radius: Circle,
+  Spread: ChevronsLeftRight,
+  Scale: Scaling,
+  Angle: RotateCw,
+  Opacity: Droplet,
+  "Stroke width": Ruler,
+  "Corner radius": Frame,
+};
+
 export function Slider({
   label,
   value,
@@ -162,109 +209,138 @@ export function Slider({
   onChange,
   suffix = "",
   debounce = 60,
+  icon: Icon,
+  resetValue,
+  format,
 }) {
+  const inputId = useId();
   const [local, setLocal] = useState(value);
+  const [dragging, setDragging] = useState(false);
   const timer = useRef(null);
-  const dragging = useRef(false);
+  const draggingRef = useRef(false);
+  const scrub = useRef(null);
+  const lastCommitted = useRef(value);
+  const ResolvedIcon = Icon || SLIDER_ICONS[label];
 
   useEffect(() => {
-    if (!dragging.current) setLocal(value);
+    if (!draggingRef.current) {
+      setLocal(value);
+      lastCommitted.current = value;
+    }
   }, [value]);
-
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  const commitValue = (v) => {
+    draggingRef.current = false;
+    if (lastCommitted.current !== v) {
+      lastCommitted.current = v;
+      onChange(v);
+    }
+  };
+
+  const apply = (v, keepBadge = false) => {
+    clearTimeout(timer.current);
+    setLocal(v);
+    if (!keepBadge) setDragging(false);
+    commitValue(v);
+  };
 
   const drag = (v) => {
     setLocal(v);
-    dragging.current = true;
+    draggingRef.current = true;
+    setDragging(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      dragging.current = false;
-      onChange(v);
-    }, debounce);
+    timer.current = setTimeout(() => commitValue(v), debounce);
   };
 
-  const set = (v) => {
+  const finishDrag = (e) => {
+    const v = Number(e.currentTarget.value);
     clearTimeout(timer.current);
-    dragging.current = false;
     setLocal(v);
-    onChange(v);
+    setDragging(false);
+    commitValue(v);
   };
+
+  const reset = () => {
+    if (resetValue !== undefined) apply(resetValue);
+  };
+
+  const startScrub = (e) => {
+    if (e.button !== 0) return;
+    const startX = e.clientX;
+    const startVal = Number(local) || 0;
+    scrub.current = { startX, startVal, moved: false };
+    const onMove = (ev) => {
+      if (!scrub.current) return;
+      const dx = ev.clientX - scrub.current.startX;
+      if (!scrub.current.moved && Math.abs(dx) < 4) return;
+      scrub.current.moved = true;
+      ev.preventDefault();
+      setDragging(true);
+      const mult = ev.shiftKey ? 10 : 1;
+      const next = round(
+        clamp(scrub.current.startVal + Math.round(dx / 3) * step * mult, min, max),
+        step
+      );
+      apply(next, true);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      if (scrub.current?.moved && document.activeElement?.blur) {
+        document.activeElement.blur();
+      }
+      scrub.current = null;
+      setDragging(false);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const shown = format ? format(local) : `${local}`;
 
   return (
-    <div className="slider-row">
-      <label className="label" title={label}>
+    <div className="slider-control">
+      <label className="slider-label" htmlFor={inputId}>
+        {ResolvedIcon && <ResolvedIcon size={14} aria-hidden />}
         {label}
       </label>
-      <input
-        type="range"
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={local}
-        onChange={(e) => drag(Number(e.target.value))}
-        onMouseUp={() => set(local)}
-        onTouchEnd={() => set(local)}
-      />
-      <MicroNumber
-        value={local}
-        min={min}
-        max={max}
-        step={step}
-        onChange={set}
-        suffix={suffix}
-        aria-label={label}
-      />
-    </div>
-  );
-}
-
-export function SegButton({ options, value, onChange, label }) {
-  return (
-    <div className="mb-3">
-      {label && <div className="label mb-1.5">{label}</div>}
       <div
-        className="flex border"
-        style={{ borderColor: "var(--border-soft)", background: "var(--bg-sunken)" }}
-        role="tablist"
+        className="slider-row"
+        onDoubleClick={reset}
+        title={resetValue !== undefined ? `${label} — double-click to reset` : label}
       >
-        {options.map((o, i) => {
-          const on = value === o.value;
-          return (
-            <button
-              type="button"
-              key={o.value}
-              role="tab"
-              aria-selected={on}
-              onClick={() => onChange(o.value)}
-              title={o.title || o.label}
-              className="flex flex-1 items-center justify-center gap-1 px-2 text-[10px] font-semibold"
-              style={{
-                minHeight: "var(--ctl-h)",
-                background: on ? "var(--accent)" : "transparent",
-                color: on ? "var(--on-accent)" : "var(--text-dim)",
-                borderLeft: i ? "1px solid var(--border-soft)" : "none",
-              }}
-            >
-              {o.icon || o.label}
-            </button>
-          );
-        })}
+        <input
+          id={inputId}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={local}
+          onChange={(e) => drag(Number(e.target.value))}
+          onPointerDown={() => setDragging(true)}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onBlur={finishDrag}
+        />
+        <div className="slider-num" onPointerDown={startScrub}>
+          <CompactNumber
+            value={local}
+            min={min}
+            max={max}
+            step={step}
+            onChange={apply}
+            suffix={suffix}
+            label={label}
+          />
+        </div>
+        {dragging && (
+          <span className="slider-badge" role="status">
+            {shown}{suffix}
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-export function Empty({ icon: Icon, title, hint }) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-2 px-5 py-10 text-center">
-      {Icon && <Icon size={24} style={{ color: "var(--text-dim)" }} />}
-      <p className="text-[12px] font-semibold">{title}</p>
-      {hint && (
-        <p className="text-[10px] leading-relaxed" style={{ color: "var(--text-dim)" }}>
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
